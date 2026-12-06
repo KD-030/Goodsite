@@ -33,6 +33,9 @@ class GeminiBuilder {
     private function generateLocally(Website $site, array $inputs, ?string $regenerate): array {
         $answers = $inputs['owner_answers'] ?? [];
         $answerText = implode("\n", array_map('strval', array_values($answers)));
+        $serviceAnswer = implode("\n", array_filter($answers, fn($answer, $question) => preg_match('/service|product|offer/i', $question), ARRAY_FILTER_USE_BOTH));
+        $contactAnswer = implode("\n", array_filter($answers, fn($answer, $question) => preg_match('/contact|phone|email/i', $question), ARRAY_FILTER_USE_BOTH));
+        $cityAnswered = (bool) array_filter($answers, fn($answer, $question) => preg_match('/city/i', $question) && trim((string) $answer) !== '', ARRAY_FILTER_USE_BOTH);
         $details = trim((string) ($inputs['details'] ?? ''));
         $knownText = trim($details."\n".$answerText);
         $answerFacts = [];
@@ -58,8 +61,8 @@ class GeminiBuilder {
         $sections = [
             ['key'=>'hero','title'=>$site->business_name,'body'=>$site->city ? 'Based in '.$site->city.'.' : '','items'=>[],'facts'=>array_slice($baseFacts,0,$site->city ? 2 : 1)],
             ['key'=>'about','title'=>'About','body'=>$details ?: $answerText,'items'=>[],'facts'=>$details !== '' ? [['claim'=>$details,'source'=>'Owner-provided notes']] : $answerFacts],
-            ['key'=>'services','title'=>'What we offer','body'=>$details ?: $answerText,'items'=>[],'facts'=>$details !== '' ? [['claim'=>$details,'source'=>'Owner-provided notes']] : $answerFacts],
-            ['key'=>'contact','title'=>'Get in touch','body'=>$answerText,'items'=>[],'facts'=>$answerFacts],
+            ['key'=>'services','title'=>'What we offer','body'=>$hasServiceDetails ? $details : $serviceAnswer,'items'=>[],'facts'=>$hasServiceDetails ? [['claim'=>$details,'source'=>'Owner-provided notes']] : ($serviceAnswer !== '' ? [['claim'=>$serviceAnswer,'source'=>'Owner answer']] : [])],
+            ['key'=>'contact','title'=>'Get in touch','body'=>$contactAnswer ?: (preg_match('/phone|email|contact|call|whatsapp|instagram|facebook/i', $details) ? $details : ''),'items'=>[],'facts'=>$contactAnswer !== '' ? [['claim'=>$contactAnswer,'source'=>'Owner answer']] : []],
             ['key'=>'gallery','title'=>'Gallery','body'=>'Photos shared by the owner.','items'=>[],'facts'=>[]],
         ];
         if ($regenerate) $sections = array_values(array_filter($sections, fn($item) => $item['key'] === $regenerate));
