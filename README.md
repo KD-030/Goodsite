@@ -1,31 +1,46 @@
 # Goodsite — AI Builds My Website
 
-Goodsite uses Laravel and MySQL to turn business links, owner notes, PDFs, and photos into an editable website. Gemini drafts the copy with Google Search grounding. Owners review source links and answer unresolved questions before publishing to `/s/{slug}`.
+A Laravel + MySQL app that turns a local business owner's links, notes, PDFs, and photos into a source-grounded, editable website. Owners must answer open questions before publishing to a public `/s/{slug}` URL.
 
 ## Requirements
 
-PHP 8.2+ with PDO MySQL, cURL, Fileinfo, Mbstring, OpenSSL, XML; Composer 2; MySQL 8+; Gemini API key.
+- PHP 8.2+ with PDO MySQL, cURL, Fileinfo, Mbstring, OpenSSL and XML
+- Composer 2
+- MySQL 8+
+- A Google AI Studio Gemini API key for generation and Google Search grounding
 
-## Local setup
+## Run locally
 
 ```sh
 cp .env.example .env
 composer install
 php artisan key:generate
-# Create the website_builder database, or change DB_* in .env
+# Create the MySQL database named website_builder, or edit the DB_* settings.
 php artisan migrate
 php artisan serve
 ```
 
-Open `http://127.0.0.1:8000`, register, then add a business with a link, note, or file. Put `GEMINI_API_KEY` in `.env`; it is read server-side and is never exposed in the browser or checked in.
+Open `http://127.0.0.1:8000`, create an account, and add a business with at least one link, file, or owner note. Add `GEMINI_API_KEY` to `.env` to generate content. The key stays server-side and is never committed.
 
-## Flow and limitations
+No API key is needed to view the landing page or register. Generation returns a clear setup error until a key is configured.
 
-- Public links are fetched with timeouts and redirects disabled. Private or reserved IP addresses are rejected. Social sites may block reading; that becomes an owner question.
-- Gemini reads PDFs and images inline, grounds web lookup with Google Search, and returns sections, questions, and source links. Laravel checks the response shape.
-- The owner can edit JSON or regenerate one section. Drafts and published snapshots are separate.
-- The owner must answer remaining questions before publish. Published photos are served through the public website route; uploaded source files otherwise stay private.
-- Accepts PDF/JPG/PNG/WEBP; maximum 5 files, 10 MB per file, 13 MB combined.
-- One public site template, no custom domains, billing, email verification, password reset mail, teams, or async queue. Link scraping is best-effort; do not use with sensitive documents.
+## How the flow works
 
-See [DECISIONS.md](DECISIONS.md) and [DEMO.md](DEMO.md). A hosted demo recording still needs to be made after local setup.
+1. The owner adds the exact business name and optional city, links, notes, and PDFs/images.
+2. Laravel fetches public links with a short timeout. A blocked page is recorded as unavailable so Gemini can ask the owner for details. Gemini Search grounding looks for matching public sources; same-name ambiguity and conflicting business facts are explicitly surfaced as questions.
+3. Gemini returns structured sections, factual claims with source references, and open questions. Owners can edit the JSON, regenerate one section, and review sources.
+4. Publishing copies the reviewed draft to a separate published snapshot. Further drafts don't alter the live site until republished.
+
+Uploaded files are private under Laravel's local private disk. The MVP accepts PDF, JPG, PNG, and WEBP up to 10 MB each (five files maximum, 13 MB combined). Gemini receives files inline. After publication, uploaded photos are served through the published-site route; PDFs remain private. Do not use this demo for sensitive documents.
+
+## Demo video
+
+See [DEMO.md](DEMO.md) for the five-minute recording outline and current recording status.
+
+## Limitations
+
+- Public pages use a single template; custom themes, custom domains, and analytics are out of scope.
+- Public pages are unlisted, not password protected. Anyone with the URL can view a published page.
+- Link fetching is best-effort and cannot read pages that require sign-in or block server requests. Owners should supply facts and ask for corrections.
+- Publishing requires answers to open questions. If Gemini still sees uncertainty after those answers, the owner must resolve the new questions before the site goes live.
+- Email verification, password reset mail, background generation jobs, and collaborative teams are not included.
